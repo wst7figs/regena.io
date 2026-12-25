@@ -1,3 +1,5 @@
+import { after } from "next/server";
+
 import { resumeContentType, safeResumeName, validateCareerApplication } from "@/lib/careers";
 import { escapeHtml, sendEmail } from "@/lib/email";
 
@@ -62,8 +64,12 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, errors: ["Your application did not reach us."] }, { status: 503 });
   }
 
-  // The team has the application by now, so a failed confirmation doesn't change the answer.
-  const confirmation = await sendEmail({ to: application.email, subject: "Regena received your application", text: `Hi ${application.name},\n\nWe received your application for ${application.role}. If the fit is clear, the Regena team will contact you directly.\n\nRegena`, replyTo: teamAddress });
+  // The team has the application by now, so the answer doesn't wait for the confirmation.
+  // It leaves out the typed name: anyone can enter any name and someone else's address here.
+  after(async () => {
+    const confirmation = await sendEmail({ to: application.email, subject: "Regena received your application", text: `Hi,\n\nWe received your application for ${application.role}. If the fit is clear, the Regena team will contact you directly.\n\nRegena`, replyTo: teamAddress });
+    if (confirmation.status !== "sent") console.error(`careers: confirmation email ${confirmation.status}`);
+  });
 
-  return Response.json({ ok: true, confirmation: confirmation.status });
+  return Response.json({ ok: true });
 }

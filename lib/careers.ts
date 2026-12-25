@@ -83,7 +83,7 @@ export function validateCareerApplication(form: FormData): ValidationResult {
     errors.push("Attach a résumé.");
   } else {
     const extension = resume.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!(extension in fileTypes)) errors.push("Résumé must be a PDF, DOC, or DOCX file.");
+    if (!Object.hasOwn(fileTypes, extension)) errors.push("Résumé must be a PDF, DOC, or DOCX file.");
     else if (!untyped.includes(resume.type) && resume.type !== fileTypes[extension]) errors.push("Résumé file type does not match PDF, DOC, or DOCX.");
     if (resume.size > maxResumeBytes) errors.push(resumeTooLarge);
     if (resume.size === 0) errors.push("Résumé file is empty.");
