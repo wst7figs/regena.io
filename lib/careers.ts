@@ -1,4 +1,9 @@
 export const careerRoles = ["Social Media Intern", "Appointment Setter", "Chief Sales Officer (CSO)", "General application"] as const;
+// Vercel refuses requests over 4.5 MB, so the résumé has to leave room for the rest of the form.
+export const maxResumeBytes = 4 * 1024 * 1024;
+export const resumeTooLarge = "Résumé must be 4 MB or smaller.";
+export const careersFallback = "Email your résumé and the role you want to contact@regena.io instead.";
+
 export type CareerRole = (typeof careerRoles)[number];
 
 export type CareerApplication = {
@@ -73,7 +78,7 @@ export function validateCareerApplication(form: FormData): ValidationResult {
     const extension = resume.name.split(".").pop()?.toLowerCase() ?? "";
     if (!(extension in fileTypes)) errors.push("Résumé must be a PDF, DOC, or DOCX file.");
     else if (resume.type !== fileTypes[extension]) errors.push("Résumé file type does not match PDF, DOC, or DOCX.");
-    if (resume.size > 10 * 1024 * 1024) errors.push("Résumé must be 10 MB or smaller.");
+    if (resume.size > maxResumeBytes) errors.push(resumeTooLarge);
     if (resume.size === 0) errors.push("Résumé file is empty.");
   }
 
@@ -83,5 +88,5 @@ export function validateCareerApplication(form: FormData): ValidationResult {
 
 export function safeResumeName(name: string) {
   const cleaned = name.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "");
-  return cleaned || "resume.pdf";
+  return !cleaned || cleaned.startsWith(".") ? `resume${cleaned || ".pdf"}` : cleaned;
 }

@@ -6,6 +6,7 @@ export type EmailMessage = {
   text: string;
   html?: string;
   replyTo?: string;
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
 };
 
 export type EmailDelivery =
@@ -39,6 +40,7 @@ export async function sendEmail(message: EmailMessage, options: EmailOptions = {
       text: payload.text,
       html: payload.html,
       replyTo: payload.replyTo,
+      attachments: payload.attachments,
     });
     return { id: data?.id, error };
   });
