@@ -1,6 +1,4 @@
-import { put } from "@vercel/blob";
-
-import { safeResumeName, validateCareerApplication } from "@/lib/careers";
+import { resumeContentType, safeResumeName, validateCareerApplication } from "@/lib/careers";
 import { escapeHtml, sendEmail } from "@/lib/email";
 
 function linkLines(links: Record<string, string | undefined>) {
@@ -26,27 +24,17 @@ export async function POST(request: Request) {
   }
   const parsed = validateCareerApplication(form);
   if (!parsed.ok) return Response.json({ ok: false, errors: parsed.errors }, { status: 400 });
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return Response.json({ ok: false, errors: ["Secure résumé storage is temporarily unavailable."] }, { status: 503 });
 
   const application = parsed.value;
-  let storedResume: Awaited<ReturnType<typeof put>>;
-  try {
-    storedResume = await put(
-      `careers/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}-${safeResumeName(application.resume.name)}`,
-      application.resume,
-      { access: "private", addRandomSuffix: true, token: process.env.BLOB_READ_WRITE_TOKEN },
-    );
-  } catch {
-    return Response.json({ ok: false, errors: ["The résumé could not be stored securely. Try again."] }, { status: 503 });
-  }
-
+  const resumeName = safeResumeName(application.resume.name);
   const teamAddress = process.env.REGENA_NOTIFICATION_EMAIL ?? "contact@regena.io";
+  const phone = application.phone ?? "Not provided";
   const links = linkLines(application.links);
   const teamText = [
     `New Regena application: ${application.role}`,
     `Name: ${application.name}`,
     `Email: ${application.email}`,
-    `Phone: ${application.phone ?? "Not provided"}`,
+    `Phone: ${phone}`,
     `Location: ${application.location}`,
     ...links,
     "",
@@ -56,15 +44,26 @@ export async function POST(request: Request) {
     "Why Regena:",
     application.fit,
     "",
-    `Private résumé storage path: ${storedResume.pathname}`,
-    "Open the regena-resumes store in the personal Vercel project to review the file.",
+    `Résumé attached: ${resumeName}`,
   ].join("\n");
-  const teamHtml = `<h1>New Regena application</h1><p><strong>${escapeHtml(application.role)}</strong></p><p>${escapeHtml(application.name)} · <a href="mailto:${escapeHtml(application.email)}">${escapeHtml(application.email)}</a> · ${escapeHtml(application.location)}</p>${links.length ? `<ul>${links.map((link) => `<li>${escapeHtml(link)}</li>`).join("")}</ul>` : ""}<h2>Relevant experience</h2><p>${escapeHtml(application.experience).replace(/\n/g, "<br>")}</p><h2>Why Regena</h2><p>${escapeHtml(application.fit).replace(/\n/g, "<br>")}</p><p><strong>Private résumé:</strong> ${escapeHtml(storedResume.pathname)}</p><p><small>Review it inside the regena-resumes store in the personal Vercel project. The file was not exposed publicly.</small></p>`;
+  const teamHtml = `<h1>New Regena application</h1><p><strong>${escapeHtml(application.role)}</strong></p><p>${escapeHtml(application.name)} · <a href="mailto:${escapeHtml(application.email)}">${escapeHtml(application.email)}</a> · ${escapeHtml(application.location)}</p><p>Phone: ${escapeHtml(phone)}</p>${links.length ? `<ul>${links.map((link) => `<li>${escapeHtml(link)}</li>`).join("")}</ul>` : ""}<h2>Relevant experience</h2><p>${escapeHtml(application.experience).replace(/\n/g, "<br>")}</p><h2>Why Regena</h2><p>${escapeHtml(application.fit).replace(/\n/g, "<br>")}</p><p><strong>Résumé attached:</strong> ${escapeHtml(resumeName)}</p>`;
 
-  const [teamDelivery, applicantDelivery] = await Promise.all([
-    sendEmail({ to: teamAddress, subject: `Career application · ${application.role} · ${application.name}`, text: teamText, html: teamHtml, replyTo: application.email }),
-    sendEmail({ to: application.email, subject: "Regena received your application", text: `Hi ${application.name},\n\nWe received your application for ${application.role}. If the fit is clear, the Regena team will contact you directly.\n\nRegena`, replyTo: teamAddress }),
-  ]);
+  const teamDelivery = await sendEmail({
+    to: teamAddress,
+    subject: `Career application · ${application.role} · ${application.name}`,
+    text: teamText,
+    html: teamHtml,
+    replyTo: application.email,
+    attachments: [{ filename: resumeName, content: Buffer.from(await application.resume.arrayBuffer()).toString("base64"), contentType: resumeContentType(application.resume.name) }],
+  });
+  if (teamDelivery.status !== "sent") {
+    // The provider's reason can repeat an address, so only the status is logged.
+    console.error(`careers: application email ${teamDelivery.status}`);
+    return Response.json({ ok: false, errors: ["Your application did not reach us."] }, { status: 503 });
+  }
 
-  return Response.json({ ok: true, stored: "private", delivery: teamDelivery.status, confirmation: applicantDelivery.status });
+  // The team has the application by now, so a failed confirmation doesn't change the answer.
+  const confirmation = await sendEmail({ to: application.email, subject: "Regena received your application", text: `Hi ${application.name},\n\nWe received your application for ${application.role}. If the fit is clear, the Regena team will contact you directly.\n\nRegena`, replyTo: teamAddress });
+
+  return Response.json({ ok: true, confirmation: confirmation.status });
 }

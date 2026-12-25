@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("Careers submits a private résumé application without leaving the page", async ({ page }) => {
   await page.route("**/api/careers", async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, stored: "private", delivery: "sent" }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, confirmation: "sent" }) });
   });
   await page.goto("/careers");
   await page.getByLabel("Full name").fill("Avery Smith");

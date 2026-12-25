@@ -34,7 +34,8 @@ class ImmediateIntersectionObserver implements IntersectionObserver {
 
 globalThis.IntersectionObserver = ImmediateIntersectionObserver;
 
-Object.defineProperty(window, "matchMedia", {
+// Route tests run without a browser, so there is no window to change.
+if (typeof window !== "undefined") Object.defineProperty(window, "matchMedia", {
   configurable: true,
   value: (query: string) => ({
     matches: false,

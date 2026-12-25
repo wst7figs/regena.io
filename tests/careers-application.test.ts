@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { validateCareerApplication } from "@/lib/careers";
+import { safeResumeName, validateCareerApplication } from "@/lib/careers";
 
 function application(overrides: Record<string, string | File> = {}) {
   const form = new FormData();
@@ -55,10 +55,15 @@ describe("career application validation", () => {
     });
   });
 
-  it("rejects résumés larger than 10 MB", () => {
-    const largeFile = new File([new Uint8Array(10 * 1024 * 1024 + 1)], "large.pdf", { type: "application/pdf" });
+  it("rejects résumés larger than 4 MB", () => {
+    const largeFile = new File([new Uint8Array(4 * 1024 * 1024 + 1)], "large.pdf", { type: "application/pdf" });
     const result = validateCareerApplication(application({ resume: largeFile }));
-    expect(result).toEqual({ ok: false, errors: expect.arrayContaining(["Résumé must be 10 MB or smaller."]) });
+    expect(result).toEqual({ ok: false, errors: expect.arrayContaining(["Résumé must be 4 MB or smaller."]) });
+  });
+
+  it("keeps a usable file name when the original has no plain letters", () => {
+    expect(safeResumeName("履歴書.pdf")).toBe("resume.pdf");
+    expect(safeResumeName("Avery Smith.docx")).toBe("avery-smith.docx");
   });
 
   it("rejects automated submissions that fill the hidden company website field", () => {
