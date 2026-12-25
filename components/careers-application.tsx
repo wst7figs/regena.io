@@ -12,7 +12,7 @@ export function CareersApplication() {
     event.preventDefault();
     const form = event.currentTarget;
     const file = new FormData(form).get("resume");
-    if (file instanceof File && file.size > maxResumeBytes) { form.querySelector<HTMLInputElement>("[name=resume]")?.setCustomValidity(resumeTooLarge); form.reportValidity(); return; }
+    if (file instanceof File && file.size > maxResumeBytes) { form.querySelector<HTMLInputElement>("[name=resume]")?.setCustomValidity(`${resumeTooLarge} ${careersFallback}`); form.reportValidity(); return; }
     setStatus("sending");
     setMessage("");
     void fetch("/api/careers", { method: "POST", body: new FormData(form) }).then(async (response) => {

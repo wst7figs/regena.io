@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const send = vi.hoisted(() => vi.fn());
 vi.mock("resend", () => ({ Resend: class { emails = { send }; } }));
+// What the route leaves for after the reply. Each test runs it when it wants to.
+const later = vi.hoisted(() => [] as (() => Promise<void>)[]);
+vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => { later.push(task); } }));
+const runLater = async () => { for (const task of later.splice(0)) await task(); };
 
 import { POST } from "@/app/api/careers/route";
 
@@ -30,6 +34,7 @@ beforeEach(() => {
   vi.stubEnv("RESEND_API_KEY", "test-key");
   vi.stubEnv("REGENA_NOTIFICATION_EMAIL", "team@example.com");
   logged.length = 0;
+  later.length = 0;
   for (const level of ["log", "info", "warn", "error"] as const) {
     vi.spyOn(console, level).mockImplementation((...args) => { logged.push(args); });
   }
@@ -45,7 +50,8 @@ describe("careers route", () => {
   it("emails the team the résumé, then confirms to the applicant without it", async () => {
     const response = await apply();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, confirmation: "sent" });
+    expect(await response.json()).toEqual({ ok: true });
+    await runLater();
 
     const [team, applicant] = send.mock.calls.map(([message]) => message);
     expect(team).toMatchObject({ to: "team@example.com", replyTo: "avery@example.com" });
@@ -54,6 +60,8 @@ describe("careers route", () => {
     expect(Buffer.from(team.attachments[0].content, "base64").toString()).toBe(resumeText);
     expect(applicant).toMatchObject({ to: "avery@example.com" });
     expect(applicant.attachments).toBeUndefined();
+    // Anyone can type any name and address, so nothing typed freely goes to that address.
+    expect(JSON.stringify([applicant.subject, applicant.text])).not.toContain("Avery");
     expect(logged).toEqual([]);
   });
 
@@ -68,6 +76,7 @@ describe("careers route", () => {
     const body = await response.json();
     expect(body.ok).toBe(false);
     expect(body.errors).toEqual(["Your application did not reach us."]);
+    expect(later).toHaveLength(0);
     expect(send.mock.calls.filter(([message]) => message.to === "avery@example.com")).toHaveLength(0);
     expect(logged).toHaveLength(1);
     expect(JSON.stringify(logged)).not.toMatch(/avery|smith|example\.com/i);
@@ -77,7 +86,20 @@ describe("careers route", () => {
     send.mockResolvedValueOnce({ data: { id: "email-1" }, error: null }).mockResolvedValueOnce({ data: null, error: { message: "no" } });
     const response = await apply();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, confirmation: "failed" });
+    await runLater();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(logged).toEqual([["careers: confirmation email failed"]]);
+  });
+
+  it("answers without waiting for a stuck confirmation", async () => {
+    send.mockResolvedValueOnce({ data: { id: "email-1" }, error: null }).mockReturnValueOnce(new Promise(() => {}));
+    expect((await apply()).status).toBe(200);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["cv.exe", "cv.constructor", "cv.__proto__", "cv.toString"])("refuses a file named %s", async (name) => {
+    expect((await apply({ resume: new File(["x"], name) })).status).toBe(400);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("takes a Word file from a device that doesn't know its type", async () => {
