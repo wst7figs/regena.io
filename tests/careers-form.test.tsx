@@ -32,7 +32,8 @@ describe("careers form", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(input.validationMessage).toMatch(/4 MB or smaller.*contact@regena\.io/);
     // The same file saved smaller fires no change event, so opening the picker has to clear it.
+    expect(input.validity.customError).toBe(true);
     fireEvent.click(input);
-    expect(input.validationMessage).toBe("");
+    expect(input.validity.customError).toBe(false);
   });
 });
