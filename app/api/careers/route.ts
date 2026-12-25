@@ -1,4 +1,4 @@
-import { careersFallback, safeResumeName, validateCareerApplication } from "@/lib/careers";
+import { resumeContentType, safeResumeName, validateCareerApplication } from "@/lib/careers";
 import { escapeHtml, sendEmail } from "@/lib/email";
 
 function linkLines(links: Record<string, string | undefined>) {
@@ -54,12 +54,12 @@ export async function POST(request: Request) {
     text: teamText,
     html: teamHtml,
     replyTo: application.email,
-    attachments: [{ filename: resumeName, content: Buffer.from(await application.resume.arrayBuffer()), contentType: application.resume.type }],
+    attachments: [{ filename: resumeName, content: Buffer.from(await application.resume.arrayBuffer()).toString("base64"), contentType: resumeContentType(application.resume.name) }],
   });
   if (teamDelivery.status !== "sent") {
     // The provider's reason can repeat an address, so only the status is logged.
     console.error(`careers: application email ${teamDelivery.status}`);
-    return Response.json({ ok: false, errors: [`Your application did not reach us. ${careersFallback}`] }, { status: 503 });
+    return Response.json({ ok: false, errors: ["Your application did not reach us."] }, { status: 503 });
   }
 
   // The team has the application by now, so a failed confirmation doesn't change the answer.

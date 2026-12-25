@@ -7,7 +7,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("careers form", () => {
   it.each([
-    ["the server says no", () => Promise.resolve(Response.json({ ok: false, errors: ["Your application did not reach us. Email contact@regena.io"] }, { status: 503 }))],
+    ["the server says no", () => Promise.resolve(Response.json({ ok: false, errors: ["Your application did not reach us."] }, { status: 503 }))],
+    ["the answers are refused", () => Promise.resolve(Response.json({ ok: false, errors: ["Select a valid role."] }, { status: 400 }))],
     ["the host refuses the request", () => Promise.resolve(new Response("Request Entity Too Large", { status: 413 }))],
     ["the network drops", () => Promise.reject(new TypeError("offline"))],
   ])("shows another way to apply when %s", async (_case, answer) => {

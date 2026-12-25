@@ -6,7 +6,8 @@ export type EmailMessage = {
   text: string;
   html?: string;
   replyTo?: string;
-  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  /** `content` is base64: the Resend SDK sends a Buffer as a list of numbers, about three times the size. */
+  attachments?: { filename: string; content: string; contentType?: string }[];
 };
 
 export type EmailDelivery =

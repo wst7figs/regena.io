@@ -19,7 +19,7 @@ export function CareersApplication() {
       const payload = await response.json().catch(() => null) as { errors?: string[] } | null;
       if (response.ok) { setStatus("sent"); form.reset(); return; }
       setStatus("unavailable");
-      setMessage(payload?.errors?.[0] ?? `The application could not be sent. ${careersFallback}`);
+      setMessage([payload?.errors?.[0] ?? "The application could not be sent.", careersFallback].join(" "));
     }).catch(() => { setStatus("unavailable"); setMessage(`The application could not be sent. Your answers are still here, so you can try again. ${careersFallback}`); });
   };
   return <form className="career-form" onSubmit={submit}><div className="career-form-grid">

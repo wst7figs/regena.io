@@ -51,7 +51,7 @@ describe("careers route", () => {
     expect(team).toMatchObject({ to: "team@example.com", replyTo: "avery@example.com" });
     expect(team.attachments).toHaveLength(1);
     expect(team.attachments[0]).toMatchObject({ filename: "avery-cv.pdf", contentType: "application/pdf" });
-    expect(team.attachments[0].content.toString()).toBe(resumeText);
+    expect(Buffer.from(team.attachments[0].content, "base64").toString()).toBe(resumeText);
     expect(applicant).toMatchObject({ to: "avery@example.com" });
     expect(applicant.attachments).toBeUndefined();
     expect(logged).toEqual([]);
@@ -67,7 +67,7 @@ describe("careers route", () => {
     expect(response.status).toBe(503);
     const body = await response.json();
     expect(body.ok).toBe(false);
-    expect(body.errors[0]).toContain("contact@regena.io");
+    expect(body.errors).toEqual(["Your application did not reach us."]);
     expect(send.mock.calls.filter(([message]) => message.to === "avery@example.com")).toHaveLength(0);
     expect(logged).toHaveLength(1);
     expect(JSON.stringify(logged)).not.toMatch(/avery|smith|example\.com/i);
@@ -78,6 +78,12 @@ describe("careers route", () => {
     const response = await apply();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, confirmation: "failed" });
+  });
+
+  it("takes a Word file from a device that doesn't know its type", async () => {
+    const response = await apply({ resume: new File(["word"], "cv.docx") });
+    expect(response.status).toBe(200);
+    expect(send.mock.calls[0][0].attachments[0]).toMatchObject({ filename: "cv.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   });
 
   it("sends nothing for an invalid application", async () => {

@@ -2,7 +2,7 @@ export const careerRoles = ["Social Media Intern", "Appointment Setter", "Chief 
 // Vercel refuses requests over 4.5 MB, so the résumé has to leave room for the rest of the form.
 export const maxResumeBytes = 4 * 1024 * 1024;
 export const resumeTooLarge = "Résumé must be 4 MB or smaller.";
-export const careersFallback = "Email your résumé and the role you want to contact@regena.io instead.";
+export const careersFallback = "You can email your résumé and the role you want to contact@regena.io instead.";
 
 export type CareerRole = (typeof careerRoles)[number];
 
@@ -26,6 +26,13 @@ const fileTypes: Record<string, string> = {
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 };
+
+// What arrives when the applicant's device doesn't know the file type.
+const untyped = ["", "application/octet-stream"];
+
+export function resumeContentType(name: string) {
+  return fileTypes[name.split(".").pop()?.toLowerCase() ?? ""];
+}
 
 function text(form: FormData, name: string, maximum = 2_000) {
   const value = form.get(name);
@@ -77,7 +84,7 @@ export function validateCareerApplication(form: FormData): ValidationResult {
   } else {
     const extension = resume.name.split(".").pop()?.toLowerCase() ?? "";
     if (!(extension in fileTypes)) errors.push("Résumé must be a PDF, DOC, or DOCX file.");
-    else if (resume.type !== fileTypes[extension]) errors.push("Résumé file type does not match PDF, DOC, or DOCX.");
+    else if (!untyped.includes(resume.type) && resume.type !== fileTypes[extension]) errors.push("Résumé file type does not match PDF, DOC, or DOCX.");
     if (resume.size > maxResumeBytes) errors.push(resumeTooLarge);
     if (resume.size === 0) errors.push("Résumé file is empty.");
   }
